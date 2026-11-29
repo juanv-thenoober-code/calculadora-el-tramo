@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es-CR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#282437">
+  <meta name="description" content="Calculadora de precios y ganancias de El Tramo To-Go. Impuesto, recargo, tipo de cambio y gastos en un solo lugar.">
+  <title>El Tramo To-Go · Calculadora de ganancias</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="topbar wrap">
+    <a class="brand" href="./" aria-label="El Tramo To-Go, inicio"><span class="brand-icon" aria-hidden="true">t.</span><span>EL TRAMO<span class="brand-sub">TO-GO / PERSONAL SHOPPERS</span></span></a>
+    <span class="top-note">Compras claras. Ganancias claras.</span>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <p class="eyebrow"><span class="tiny-line"></span> TU HERRAMIENTA DE COMPRAS</p>
+      <h1>Cada compra,<br>con la <em>ganancia clara.</em></h1>
+      <p class="intro-text">Cotizá en dólares, cobrá en colones y conocé cuánto queda para El Tramo.</p>
+    </section>
+    <div class="workspace">
+      <div class="input-column">
+        <section class="panel settings" aria-labelledby="settings-heading">
+          <div class="panel-heading"><h2 id="settings-heading">Configurá tu cálculo</h2><span class="chip">USD → CRC</span></div>
+          <div class="settings-grid">
+            <label>Tipo de cambio <span class="unit">₡ por $1</span><input id="fx" inputmode="decimal" type="text" placeholder="Ingresá el de tu operación" autocomplete="off" aria-describedby="fx-help"></label>
+            <label>Impuesto en tienda <span class="unit">%</span><input id="tax" inputmode="decimal" type="text" value="7" autocomplete="off"></label>
+          </div>
+          <p class="field-note" id="fx-help">Usá el tipo de cambio aplicado a esta operación. El 7% es el parámetro operativo de El Tramo.</p>
+          <label class="rounding-label">Redondeo del precio final en colones<select id="rounding"><option value="none">Sin redondear a miles</option><option value="up1000">Al siguiente millar (hacia arriba)</option><option value="nearest1000">Al millar más cercano</option></select></label>
+          <p class="field-note">Se aplica al total de cada artículo. Un precio acordado conserva su monto exacto.</p>
+        </section>
+        <section class="panel products" aria-labelledby="products-heading">
+          <div class="panel-heading"><div><h2 id="products-heading">Tus artículos</h2><p class="section-note">Precio de tienda antes del impuesto.</p></div><span class="item-count" id="item-count">1 artículo</span></div>
+          <div id="items"></div>
+          <button type="button" class="add-button" id="add-item"><span aria-hidden="true">＋</span> Agregar artículo</button>
+        </section>
+        <section class="panel expenses" aria-labelledby="expenses-heading">
+          <div class="panel-heading"><div><h2 id="expenses-heading">Gastos de esta operación</h2><p class="section-note">Envío, equipaje, transporte u otros costos atribuibles.</p></div></div>
+          <div class="settings-grid"><label>Gastos en dólares <span class="unit">USD</span><input type="text" inputmode="decimal" id="expense-usd" placeholder="0,00" autocomplete="off"></label><label>Gastos en colones <span class="unit">CRC</span><input type="text" inputmode="decimal" id="expense-crc" placeholder="0,00" autocomplete="off"></label></div>
+          <p class="field-note">Registrá cada gasto una vez, en su moneda. Los gastos se descuentan de la ganancia.</p>
+        </section>
+        <div class="local-note"><span aria-hidden="true">◌</span><p>El cálculo se guarda solo en este navegador. No se sincroniza con Google Sheets ni con otros dispositivos.</p><button class="text-button" type="button" id="reset">Limpiar cálculo</button></div>
+      </div>
+      <aside class="results-column" aria-labelledby="results-heading">
+        <section class="summary">
+          <div class="summary-top"><p class="eyebrow">EL RESULTADO DE TU COMPRA</p><span class="summary-mark" aria-hidden="true">↗</span></div>
+          <h2 id="results-heading">Ganancia neta estimada</h2>
+          <div class="hero-amount" id="net-crc">₡ —</div>
+          <p class="usd-equivalent" id="net-usd">Ingresá precio y tipo de cambio para comenzar.</p>
+          <div id="loss-note" class="loss-note" hidden>Los costos superan el precio de venta.</div>
+          <div class="summary-rule"></div>
+          <dl class="breakdown"><div class="sale-line"><dt>Total a cobrar</dt><dd id="sale-crc">₡ —</dd></div><div><dt>Compra con impuesto</dt><dd id="cost-crc">₡ —</dd></div><div><dt>Gastos de la operación</dt><dd id="expenses-crc">₡ —</dd></div></dl>
+          <div class="margin-row"><span>Margen neto sobre la venta</span><strong id="margin">—</strong></div>
+          <div class="margin-track" aria-hidden="true"><span id="margin-bar"></span></div>
+          <p class="estimate-note">Estimación según los costos y gastos ingresados. Los abonos recibidos no forman parte de este cálculo.</p>
+          <button class="copy-button" type="button" id="copy" disabled>Copiar resumen</button>
+        </section>
+        <section class="comparison" aria-labelledby="comparison-heading"><h2 id="comparison-heading">¿25% o 30%?</h2><p class="section-note">Ganancia neta con cada recargo.</p><div class="comparison-grid"><div><span>Recargo 25%</span><strong id="compare-25">₡ —</strong></div><div><span>Recargo 30%</span><strong id="compare-30">₡ —</strong></div></div><p class="field-note">Incluye gastos y redondeo. Respeta los precios finales acordados.</p></section>
+        <div id="errors" class="error-box" role="status" hidden></div>
+      </aside>
+    </div>
+    <section class="panel detail-panel" aria-labelledby="detail-heading">
+      <div class="panel-heading"><div><h2 id="detail-heading">Las cuentas, a la vista</h2><p class="section-note">Impuesto primero. Recargo después, sobre el costo con impuesto.</p></div><button class="outline-button" type="button" id="export" disabled>Descargar CSV</button></div>
+      <div class="table-scroll" role="region" aria-label="Desglose de artículos" tabindex="0"><table><thead><tr><th>Artículo</th><th>Cant.</th><th>Tienda USD</th><th>Impuesto USD</th><th>Costo USD</th><th>Recargo USD</th><th>Venta CRC</th><th>Ganancia bruta CRC</th></tr></thead><tbody id="details"></tbody></table></div>
+      <p class="field-note" id="rounding-note">La ganancia bruta por artículo todavía no descuenta los gastos de la operación.</p>
+    </section>
+    <section class="how-it-works"><span class="formula-tag">ASÍ SE CALCULA</span><p><strong>Precio de tienda + impuesto = costo de compra.</strong> Al costo se le suma el recargo del 25% o 30%. La ganancia neta es lo cobrado menos el costo de compra y los gastos.</p><p class="field-note">USD se redondea a dos decimales por renglón, primero el impuesto y luego el recargo. El recargo es un porcentaje del costo; el margen neto es un porcentaje de la venta.</p></section>
+  </main>
+  <footer class="wrap footer"><span>EL TRAMO TO-GO</span><span>De la tienda a tus números.</span><a href="https://github.com/juanv-thenoober-code/calculadora-el-tramo" target="_blank" rel="noopener noreferrer">Ver proyecto en GitHub</a></footer>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="reset-dialog"><form method="dialog"><h2>¿Limpiar este cálculo?</h2><p>Se borrarán los artículos y los gastos guardados en este navegador.</p><div class="dialog-actions"><button class="outline-button" value="cancel">Conservar</button><button class="solid-button" value="reset">Limpiar</button></div></form></dialog>
+  <template id="item-template">
+    <article class="item-card">
+      <div class="item-card-top"><span class="item-label"></span><button type="button" class="remove-button" aria-label="Eliminar artículo">Eliminar</button></div>
+      <label class="product-name">Nombre del artículo <span class="unit">opcional</span><input data-field="name" type="text" placeholder="Ej. zapatos, bolso, cámara…" maxlength="100" autocomplete="off"></label>
+      <div class="item-fields"><label>Cantidad<input data-field="quantity" type="text" inputmode="numeric" value="1" autocomplete="off"></label><label>Precio unitario <span class="unit">USD</span><input data-field="price" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label><label>Recargo<select data-field="markup"><option value="25">25%</option><option value="30">30%</option></select></label></div>
+      <details class="agreed-details"><summary>Ya acordé un precio final en colones</summary><label>Precio final acordado <span class="unit">CRC · total del artículo</span><input data-field="agreed" type="text" inputmode="decimal" placeholder="Dejá vacío para usar el cálculo" autocomplete="off"></label><p class="field-note">Reemplaza el precio calculado para toda la cantidad de este artículo. No se le suma impuesto ni recargo.</p></details>
+      <div class="item-result"><span class="item-cost">Costo: $ —</span><strong class="item-sale">Venta: ₡ —</strong></div>
+    </article>
+  </template>
+</body>
+</html>
