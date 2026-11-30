@@ -1,33 +1,70 @@
 import { calculate, numberInput } from './calculator.mjs';
+import { STORAGE_KEY, MAX_LISTS, blankItem, initialCalculation, newBook, activeList, addList, renameList, switchList, removeActiveList, mergeBackup, loadBook, persistBook } from './client-lists.mjs?v=clientes-1';
 
 const $ = id => document.getElementById(id);
-const STORAGE_KEY = 'el-tramo-calculator-v1';
-const blankItem = () => ({ name: '', quantity: '1', price: '', markup: '25', agreed: '' });
-const initial = () => ({ fx: '', tax: '7', rounding: 'none', expenseUSD: '', expenseCRC: '', items: [blankItem()] });
 const money = (value, currency = 'CRC') => value === null || value === undefined ? (currency === 'CRC' ? '₡ —' : '$ —') : new Intl.NumberFormat('es-CR', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: currency === 'CRC' ? 0 : 2, maximumFractionDigits: 2 }).format(value);
-let state = initial();
+let book = newBook();
+let state = activeList(book).calculation;
+let storage;
+let savedRaw = null;
+let canSave = true;
+let clientDialogMode = 'create';
 let touched = false;
 let current;
 let toastTimer;
 let storageFailed = false;
 
 function restore() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (!saved || typeof saved !== 'object' || !Array.isArray(saved.items) || saved.items.length < 1 || saved.items.length > 100) return;
-    const cleanText = (value, limit = 100) => typeof value === 'string' || typeof value === 'number' ? String(value).slice(0, limit) : '';
-    for (const key of ['fx', 'tax', 'expenseUSD', 'expenseCRC']) state[key] = cleanText(saved[key], 30);
-    state.rounding = ['none', 'up1000', 'nearest1000'].includes(saved.rounding) ? saved.rounding : 'none';
-    state.items = saved.items.map(item => Object.fromEntries(Object.keys(blankItem()).map(key => [key, cleanText(item?.[key])])));
-  } catch { /* A blocked or empty storage must not prevent calculation. */ }
+  try { storage = window.localStorage; } catch { storage = null; }
+  const loaded = loadBook(storage);
+  book = loaded.book; state = activeList(book).calculation;
+  savedRaw = loaded.raw; canSave = loaded.canSave;
+  if (loaded.warning) showStorageError(loaded.warning);
+  if (canSave) save();
+  if (loaded.migrated) toast('Tu cálculo anterior se conservó en Lista inicial. Podés cambiarle el nombre.');
 }
 
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch {
-    if (!storageFailed) toast('El navegador no permite guardar este cálculo. Podés seguir calculando.');
-    storageFailed = true;
+  const list = activeList(book);
+  list.calculation = state;
+  list.updatedAt = new Date().toISOString();
+  if (!canSave) return;
+  try {
+    savedRaw = persistBook(storage, book, savedRaw);
+    storageFailed = false;
+    $('storage-status').classList.remove('storage-error');
+    $('storage-status').textContent = `${book.lists.length} ${book.lists.length === 1 ? 'lista guardada' : 'listas guardadas'} en este navegador`;
+  } catch (error) {
+    showStorageError(error.message || 'No se pudieron guardar los cambios. Descargá un respaldo antes de cerrar.');
   }
+}
+
+function showStorageError(message) {
+  $('storage-status').classList.add('storage-error');
+  $('storage-status').textContent = `Sin guardar: ${message}`;
+  if (!storageFailed) toast('No se pudieron guardar los cambios. Descargá un respaldo antes de cerrar.');
+  storageFailed = true;
+}
+
+function mountClients() {
+  const select = $('client-list');
+  select.replaceChildren();
+  for (const list of book.lists) {
+    const option = document.createElement('option');
+    option.value = list.id; option.textContent = list.clientName; select.append(option);
+  }
+  const list = activeList(book);
+  select.value = list.id;
+  $('active-client-name').textContent = `Lista de ${list.clientName}`;
+  $('summary-client').textContent = list.clientName;
+  $('delete-client').disabled = book.lists.length < 2;
+  $('new-client').disabled = book.lists.length >= MAX_LISTS;
+}
+
+function showActiveList() {
+  state = activeList(book).calculation;
+  touched = false;
+  fillSettings(); mountItems(); mountClients(); update();
 }
 
 function toast(message) {
@@ -156,16 +193,91 @@ $('add-item').addEventListener('click', () => {
   state.items.push(blankItem()); mountItems(); save(); update();
   $('items').lastElementChild.querySelector('input').focus();
 });
-$('reset').addEventListener('click', () => $('reset-dialog').showModal());
+$('reset').addEventListener('click', () => {
+  $('reset-description').textContent = `Se limpiarán únicamente los artículos, gastos y configuración de “${activeList(book).clientName}”. Las demás listas se conservan.`;
+  $('reset-dialog').returnValue = '';
+  $('reset-dialog').showModal();
+});
 $('reset-dialog').addEventListener('close', () => {
   if ($('reset-dialog').returnValue !== 'reset') return;
-  state = initial(); touched = false; fillSettings(); mountItems(); save(); update(); $('fx').focus();
+  activeList(book).calculation = initialCalculation();
+  showActiveList(); save(); $('fx').focus();
+});
+
+$('client-list').addEventListener('change', event => {
+  save(); switchList(book, event.target.value); showActiveList(); save();
+});
+
+function openClientDialog(mode) {
+  clientDialogMode = mode;
+  $('client-dialog-title').textContent = mode === 'create' ? 'Crear lista de cliente' : 'Cambiar nombre del cliente';
+  $('save-client').textContent = mode === 'create' ? 'Crear lista' : 'Guardar nombre';
+  $('client-name').value = mode === 'create' ? '' : activeList(book).clientName;
+  $('client-name-error').hidden = true;
+  $('client-dialog').showModal();
+  $('client-name').focus(); $('client-name').select();
+}
+$('new-client').addEventListener('click', () => openClientDialog('create'));
+$('rename-client').addEventListener('click', () => openClientDialog('rename'));
+$('cancel-client').addEventListener('click', () => $('client-dialog').close());
+$('client-form').addEventListener('submit', event => {
+  event.preventDefault();
+  try {
+    save();
+    if (clientDialogMode === 'create') addList(book, $('client-name').value);
+    else renameList(book, $('client-name').value);
+    showActiveList(); save(); $('client-dialog').close();
+    toast(clientDialogMode === 'create' ? 'Lista creada. Ya podés agregar los artículos de este cliente.' : 'Nombre actualizado.');
+  } catch (error) {
+    $('client-name-error').textContent = error.message;
+    $('client-name-error').hidden = false;
+  }
+});
+$('delete-client').addEventListener('click', () => {
+  if (book.lists.length < 2) return;
+  $('delete-client-description').textContent = `Se eliminarán “${activeList(book).clientName}” y todos sus artículos y gastos. Las demás listas se conservan.`;
+  $('delete-client-dialog').returnValue = '';
+  $('delete-client-dialog').showModal();
+});
+$('delete-client-dialog').addEventListener('close', () => {
+  if ($('delete-client-dialog').returnValue !== 'delete') return;
+  removeActiveList(book); showActiveList(); save(); toast('Lista eliminada.');
+});
+
+function downloadFile(contents, type, filename) {
+  const url = URL.createObjectURL(new Blob([contents], { type }));
+  const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const safeFilename = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60) || 'Cliente';
+$('backup-clients').addEventListener('click', () => {
+  save();
+  downloadFile(JSON.stringify(book, null, 2), 'application/json;charset=utf-8', 'El_Tramo_Listas_Clientes.json');
+  toast('Respaldo descargado. Podés importarlo en otro navegador o dispositivo.');
+});
+$('import-clients').addEventListener('click', () => $('backup-file').click());
+$('backup-file').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 10 * 1024 * 1024) throw new Error('El respaldo supera el tamaño máximo de 10 MB.');
+    const raw = JSON.parse(await file.text());
+    const count = mergeBackup(book, raw);
+    showActiveList(); save();
+    toast(count ? `${count} ${count === 1 ? 'lista importada' : 'listas importadas'}. Tus listas anteriores se conservaron.` : 'Estas listas ya estaban guardadas. No se duplicaron.');
+  } catch (error) { toast(error instanceof SyntaxError ? 'El archivo no es un respaldo JSON válido.' : error.message); }
+  finally { event.target.value = ''; }
+});
+
+window.addEventListener('storage', event => {
+  if (event.key === STORAGE_KEY || event.key === null) showStorageError('Las listas cambiaron en otra pestaña. Respaldá los cambios de esta pestaña y recargá antes de seguir.');
 });
 
 function summaryText() {
   const result = current;
   return [
     'EL TRAMO TO-GO · Resumen de ganancias',
+    `Cliente: ${activeList(book).clientName}`,
     ...result.items.map(item => `${item.name} × ${item.quantity}: ${money(item.saleCRC)}${item.hasAgreed ? ' (acordado)' : ` (recargo ${item.markup}%)`}`),
     `Tipo de cambio: ${money(result.fx)} por USD 1`,
     `Impuesto: ${result.taxRate}%`,
@@ -190,7 +302,7 @@ $('export').addEventListener('click', () => {
   const r = current;
   if (!r.valid) return;
   const rows = [
-    ['EL TRAMO TO-GO', 'Cálculo estimado'],
+    ['EL TRAMO TO-GO', 'Cálculo estimado'], ['Cliente', activeList(book).clientName],
     ['Tipo de cambio CRC/USD', r.fx], ['Impuesto %', r.taxRate], ['Redondeo', $('rounding').selectedOptions[0].text], [],
     ['Artículo', 'Cantidad', 'Precio unitario USD', 'Base USD', 'Impuesto USD', 'Costo USD', 'Recargo %', 'Recargo USD calculado', 'Precio calculado USD', 'Precio final acordado CRC', 'Venta CRC', 'Costo CRC', 'Ganancia bruta CRC'],
     ...r.items.map(item => [item.name, item.quantity, csvMoney(item.price), csvMoney(item.baseUSD), csvMoney(item.taxUSD), csvMoney(item.costUSD), item.markup, csvMoney(item.markupUSD), csvMoney(item.suggestedUSD), item.hasAgreed ? csvMoney(item.saleCRC) : '', csvMoney(item.saleCRC), csvMoney(item.costCRC), csvMoney(item.grossCRC)]), [],
@@ -201,10 +313,8 @@ $('export').addEventListener('click', () => {
     ['Nota', 'Ganancia estimada según costos y gastos ingresados. Los abonos no son ganancia.']
   ];
   const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a'); link.href = url; link.download = 'El_Tramo_Ganancias.csv'; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadFile(csv, 'text/csv;charset=utf-8', `El_Tramo_${safeFilename(activeList(book).clientName)}.csv`);
   toast('CSV descargado. Podés importarlo en Google Sheets.');
 });
 
-restore(); fillSettings(); mountItems(); update();
+restore(); showActiveList();

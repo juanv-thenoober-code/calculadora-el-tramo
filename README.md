@@ -28,6 +28,18 @@ Ingresar cambio, precio de tienda y cantidad; seleccionar recargo. Agregar artí
 - Limpiar con confirmación y validar errores sin producir resultados engañosos.
 - El sitio público solo contiene el código de la herramienta. No incluye registros, pagos ni datos reales de clientas.
 
+## Listas por cliente
+
+- Crear una lista con el nombre del cliente y cambiar entre listas desde el selector **Lista activa**.
+- Cada lista mantiene su propio tipo de cambio, impuesto, redondeo, artículos, precios acordados y gastos. Las opciones de recargo son 15%, 25% y 30%.
+- Los cambios se guardan automáticamente solo en el navegador usado. No hay sincronización con otros dispositivos ni con Google Sheets.
+- El cálculo guardado en la versión anterior se conserva como **Lista inicial**. Puede cambiarse su nombre.
+- **Respaldar listas** descarga todas las listas en JSON. **Importar respaldo** las agrega sin reemplazar las existentes; si hay una versión diferente de un cliente se conserva como una lista importada separada.
+- **Limpiar cálculo** afecta únicamente la lista activa. Eliminar una lista requiere confirmación; se conserva al menos una lista.
+- El resumen y CSV incluyen el cliente seleccionado. El CSV se puede importar a Google Sheets.
+- Si hay un error de guardado, se muestra **Sin guardar**. Se puede descargar un respaldo de los cambios en memoria. Los datos corruptos o modificados en otra pestaña no se sobrescriben automáticamente.
+- Límite: 200 listas, 100 artículos por lista y 10 MB por archivo de importación. El espacio disponible depende del navegador.
+
 ## Desarrollo
 
 Sin dependencias de compilación. Servir la carpeta con cualquier servidor HTTP, por ejemplo `python3 -m http.server 8787`. Abrir `http://localhost:8787`.
@@ -35,7 +47,7 @@ Sin dependencias de compilación. Servir la carpeta con cualquier servidor HTTP,
 Pruebas de cálculo con Node.js 20 o posterior:
 
 ```sh
-node --test tests/calculator.test.mjs
+node --test tests/*.test.mjs
 ```
 
 ## Publicación

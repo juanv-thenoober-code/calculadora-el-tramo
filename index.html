@@ -7,8 +7,8 @@
   <meta name="description" content="Calculadora de precios y ganancias de El Tramo To-Go. Impuesto, recargo, tipo de cambio y gastos en un solo lugar.">
   <title>El Tramo To-Go · Calculadora de ganancias</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.mjs"></script>
+  <link rel="stylesheet" href="styles.css?v=clientes-1">
+  <script type="module" src="app.mjs?v=clientes-1"></script>
 </head>
 <body>
   <header class="topbar wrap">
@@ -20,6 +20,12 @@
       <p class="eyebrow"><span class="tiny-line"></span> TU HERRAMIENTA DE COMPRAS</p>
       <h1>Cada compra,<br>con la <em>ganancia clara.</em></h1>
       <p class="intro-text">Cotizá en dólares, cobrá en colones y conocé cuánto queda para El Tramo.</p>
+    </section>
+    <section class="panel client-panel" aria-labelledby="clients-heading">
+      <div class="panel-heading"><div><h2 id="clients-heading">Listas de clientes</h2><p class="section-note">Cada cliente tiene sus artículos, gastos y cálculo por separado.</p></div><button type="button" class="solid-button" id="new-client">＋ Crear lista</button></div>
+      <div class="client-picker"><label for="client-list">Lista activa<select id="client-list" aria-describedby="client-help"></select></label><div class="client-actions"><button type="button" class="outline-button" id="rename-client">Cambiar nombre</button><button type="button" class="text-button" id="delete-client">Eliminar lista</button></div></div>
+      <div class="client-panel-footer"><p class="field-note" id="client-help">Las listas se guardan solo en este navegador. Descargá un respaldo para llevarlas a otro dispositivo.</p><div class="backup-actions"><button type="button" class="text-button" id="backup-clients">Respaldar listas</button><button type="button" class="text-button" id="import-clients">Importar respaldo</button><input type="file" id="backup-file" accept=".json,application/json" hidden></div></div>
+      <p class="storage-status" id="storage-status" role="status">Guardado en este navegador</p>
     </section>
     <div class="workspace">
       <div class="input-column">
@@ -34,7 +40,7 @@
           <p class="field-note">Se aplica al total de cada artículo. Un precio acordado conserva su monto exacto.</p>
         </section>
         <section class="panel products" aria-labelledby="products-heading">
-          <div class="panel-heading"><div><h2 id="products-heading">Tus artículos</h2><p class="section-note">Precio de tienda antes del impuesto.</p></div><span class="item-count" id="item-count">1 artículo</span></div>
+          <div class="panel-heading"><div><h2 id="products-heading">Tus artículos</h2><p class="section-note" id="active-client-name"></p><p class="section-note">Precio de tienda antes del impuesto.</p></div><span class="item-count" id="item-count">1 artículo</span></div>
           <div id="items"></div>
           <button type="button" class="add-button" id="add-item"><span aria-hidden="true">＋</span> Agregar artículo</button>
         </section>
@@ -43,12 +49,13 @@
           <div class="settings-grid"><label>Gastos en dólares <span class="unit">USD</span><input type="text" inputmode="decimal" id="expense-usd" placeholder="0,00" autocomplete="off"></label><label>Gastos en colones <span class="unit">CRC</span><input type="text" inputmode="decimal" id="expense-crc" placeholder="0,00" autocomplete="off"></label></div>
           <p class="field-note">Registrá cada gasto una vez, en su moneda. Los gastos se descuentan de la ganancia.</p>
         </section>
-        <div class="local-note"><span aria-hidden="true">◌</span><p>El cálculo se guarda solo en este navegador. No se sincroniza con Google Sheets ni con otros dispositivos.</p><button class="text-button" type="button" id="reset">Limpiar cálculo</button></div>
+        <div class="local-note"><span aria-hidden="true">◌</span><p>Se guarda automáticamente en la lista activa. No se sincroniza con Google Sheets ni con otros dispositivos.</p><button class="text-button" type="button" id="reset">Limpiar cálculo</button></div>
       </div>
       <aside class="results-column" aria-labelledby="results-heading">
         <section class="summary">
           <div class="summary-top"><p class="eyebrow">EL RESULTADO DE TU COMPRA</p><span class="summary-mark" aria-hidden="true">↗</span></div>
           <h2 id="results-heading">Ganancia neta estimada</h2>
+          <p class="summary-client" id="summary-client"></p>
           <div class="hero-amount" id="net-crc">₡ —</div>
           <p class="usd-equivalent" id="net-usd">Ingresá precio y tipo de cambio para comenzar.</p>
           <div id="loss-note" class="loss-note" hidden>Los costos superan el precio de venta.</div>
@@ -72,7 +79,9 @@
   </main>
   <footer class="wrap footer"><span>EL TRAMO TO-GO</span><span>De la tienda a tus números.</span><a href="https://github.com/juanv-thenoober-code/calculadora-el-tramo" target="_blank" rel="noopener noreferrer">Ver proyecto en GitHub</a></footer>
   <div id="toast" class="toast" role="status" hidden></div>
-  <dialog id="reset-dialog"><form method="dialog"><h2>¿Limpiar este cálculo?</h2><p>Se borrarán los artículos y los gastos guardados en este navegador.</p><div class="dialog-actions"><button class="outline-button" value="cancel">Conservar</button><button class="solid-button" value="reset">Limpiar</button></div></form></dialog>
+  <dialog id="reset-dialog"><form method="dialog"><h2>¿Limpiar este cálculo?</h2><p id="reset-description">Se borrarán únicamente los artículos y gastos de la lista activa. Las demás listas se conservan.</p><div class="dialog-actions"><button class="outline-button" value="cancel">Conservar</button><button class="solid-button" value="reset">Limpiar</button></div></form></dialog>
+  <dialog id="client-dialog" aria-labelledby="client-dialog-title"><form id="client-form"><h2 id="client-dialog-title">Crear lista de cliente</h2><label for="client-name">Nombre del cliente<input id="client-name" type="text" placeholder="Nombre del cliente" maxlength="80" required autocomplete="off"></label><p class="dialog-error" id="client-name-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="outline-button" id="cancel-client">Cancelar</button><button type="submit" class="solid-button" id="save-client">Crear lista</button></div></form></dialog>
+  <dialog id="delete-client-dialog"><form method="dialog"><h2>¿Eliminar esta lista?</h2><p id="delete-client-description"></p><p>Esta acción no se puede deshacer. Podés descargar un respaldo antes de eliminarla.</p><div class="dialog-actions"><button class="outline-button" value="cancel">Conservar</button><button class="solid-button" value="delete">Eliminar lista</button></div></form></dialog>
   <template id="item-template">
     <article class="item-card">
       <div class="item-card-top"><span class="item-label"></span><button type="button" class="remove-button" aria-label="Eliminar artículo">Eliminar</button></div>
