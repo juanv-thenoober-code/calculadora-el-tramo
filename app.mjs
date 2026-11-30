@@ -105,6 +105,7 @@ function update() {
   $('margin-bar').style.width = `${Math.max(0, Math.min(100, result.margin ?? 0))}%`;
   $('copy').disabled = !valid;
   $('export').disabled = !valid;
+  $('compare-15').textContent = money(calculate(state, 15).netCRC);
   $('compare-25').textContent = money(calculate(state, 25).netCRC);
   $('compare-30').textContent = money(calculate(state, 30).netCRC);
   for (let index = 0; index < state.items.length; index++) {

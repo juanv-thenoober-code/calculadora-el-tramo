@@ -7,7 +7,7 @@ Calculadora web estática en español para personal shoppers. Funciona en celula
 1. Base USD = precio unitario × cantidad.
 2. Impuesto USD = base × impuesto (7% de forma predeterminada), redondeado a dos decimales.
 3. Costo USD = base + impuesto.
-4. Recargo USD = costo × 25% o 30%, redondeado a dos decimales.
+4. Recargo USD = costo × 15%, 25% o 30%, redondeado a dos decimales.
 5. Precio sugerido USD = costo + recargo.
 6. Venta CRC = precio sugerido × tipo de cambio ingresado; opcionalmente se redondea por renglón a miles hacia arriba o al millar más cercano. Predeterminado: sin redondeo a miles.
 7. Un precio final acordado en CRC reemplaza el precio sugerido para toda la cantidad del renglón y se conserva exacto.
@@ -22,7 +22,7 @@ Los costos deben ingresarse; no se infieren del precio acordado. La estimación 
 
 Ingresar cambio, precio de tienda y cantidad; seleccionar recargo. Agregar artículos y gastos. Los importes aceptan punto o coma decimal, con hasta dos decimales y sin separadores de miles.
 
-- Comparación de 25% y 30%, respetando precios finales acordados.
+- Comparación de 15%, 25% y 30%, respetando precios finales acordados.
 - Copiar resumen o descargar CSV para importarlo en Google Sheets.
 - Guardado en localStorage del navegador, sin sincronización ni envío de montos a un servidor.
 - Limpiar con confirmación y validar errores sin producir resultados engañosos.
