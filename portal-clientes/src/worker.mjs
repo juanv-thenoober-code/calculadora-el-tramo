@@ -3,8 +3,12 @@ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'Content-Type':'application/json;charset=utf-8'}});
 const missing=()=>{throw new HttpError(404,'No encontramos esta lista o el enlace no es válido.');};
-export function isAdmin(request,env){return !!env.ADMIN_EMAIL&&!!request.headers.get('oai-authenticated-user-id')&&request.headers.get('oai-authenticated-user-email')?.toLowerCase()===env.ADMIN_EMAIL.toLowerCase();}
-function admin(request,env){if(!isAdmin(request,env))throw new HttpError(403,'Tu cuenta no tiene acceso al panel de El Tramo.');}
+// Cloudflare supplies this verified Access context. Request headers alone are never an identity.
+export async function isAdmin(request,env,ctx={}){
+ if(!env.ADMIN_EMAIL||!env.ACCESS_AUD||ctx.access?.aud!==env.ACCESS_AUD||typeof ctx.access?.getIdentity!=='function')return false;
+ try{const identity=await ctx.access.getIdentity();return typeof identity?.email==='string'&&identity.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase();}catch{return false;}
+}
+function admin(allowed){if(allowed!==true)throw new HttpError(403,'Acceso administrativo no autorizado. Ingresá mediante Cloudflare Access.');}
 function text(value,max,label,required=false){if(value===undefined&&!required)return '';if(typeof value!=='string'||value.trim().length>max||(required&&!value.trim()))throw new HttpError(400,'Revisá '+label+'. Máximo '+max+' caracteres.');return value.trim();}
 export function itemInput(body){
  if('purchased'in body||'removed'in body||'list_id'in body)throw new HttpError(400,'El estado de compra lo administra El Tramo.');
@@ -44,25 +48,25 @@ async function getList(env,id,removed=false){
 }
 async function change(env,statement,id){const results=await env.DB.batch([statement,env.DB.prepare('UPDATE shopping_lists SET updated_at = ? WHERE id = ?').bind(new Date().toISOString(),id)]);return results[0];}
 const conflict=()=>{throw new HttpError(409,'Este artículo cambió o ya se compró. Actualizá la lista y revisalo.');};
-export default{async fetch(request,env){
+export default{async fetch(request,env,ctx={}){
  try{
   const url=new URL(request.url),path=url.pathname,method=request.method;
+  const allowedAdmin=await isAdmin(request,env,ctx);
   if(method==='GET'&&path==='/styles.css')return new Response(CSS,{headers:{...headers,'Content-Type':'text/css;charset=utf-8'}});
   if(method==='GET'&&path==='/app.js')return new Response(CLIENT_JS,{headers:{...headers,'Content-Type':'text/javascript;charset=utf-8'}});
   if(method==='GET'&&(path==='/'||/^\/lista\/[a-f0-9-]+$/i.test(path)))return new Response(PAGE,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}});
   if(path==='/admin'&&method==='GET'){
-   if(!request.headers.get('oai-authenticated-user-id'))return new Response(null,{status:302,headers:{...headers,Location:'/signin-with-chatgpt?return_to=%2Fadmin'}});
-   admin(request,env);return new Response(PAGE,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}});
+   admin(allowedAdmin);return new Response(PAGE,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}});
   }
-  if(path==='/api/me'&&method==='GET')return json({is_admin:isAdmin(request,env)});
+  if(path==='/api/me'&&method==='GET')return json({is_admin:allowedAdmin});
   if(!path.startsWith('/api/'))throw new HttpError(404,'Página no encontrada.');
-  if(!env.DB||!env.ADMIN_EMAIL||!env.CUSTOMER_LINK_SECRET)throw new HttpError(503,'El portal todavía no está configurado.');
+  if(!env.DB||!env.ADMIN_EMAIL||!env.CUSTOMER_LINK_SECRET||!env.ACCESS_AUD)throw new HttpError(503,'El portal todavía no está configurado.');
   if(!['GET','HEAD'].includes(method)&&request.headers.get('Origin')!==url.origin)throw new HttpError(403,'Solicitud de otro sitio no permitida.');
-  if(path.startsWith('/api/admin/'))admin(request,env);
-  if(path==='/api/health'&&method==='GET'){await env.DB.prepare('SELECT id FROM shopping_lists LIMIT 1').first();return json({ready:true});}
+  if(path.startsWith('/api/admin/'))admin(allowedAdmin);
+  if(path==='/api/health'&&method==='GET'){await env.DB.prepare('SELECT id FROM shopping_lists LIMIT 1').first();return json({ready:true,environment:env.ENVIRONMENT||'unconfigured'});}
   if((path==='/api/lists'||path==='/api/admin/lists')&&method==='POST'){
    const body=await bodyJSON(request),name=text(body.customer_name,100,'el nombre',true);
-   if(!isAdmin(request,env))await limit(env,'create:'+(request.headers.get('cf-connecting-ip')||'shared'),10);
+   if(!allowedAdmin)await limit(env,'create:'+(request.headers.get('cf-connecting-ip')||'shared'),10);
    const id=crypto.randomUUID(),now=new Date().toISOString();await env.DB.prepare('INSERT INTO shopping_lists(id,customer_name,created_at,updated_at) VALUES(?,?,?,?)').bind(id,name,now,now).run();
    return json({id,customer_name:name,share_url:await shareUrl(request,env,id)},201);
   }

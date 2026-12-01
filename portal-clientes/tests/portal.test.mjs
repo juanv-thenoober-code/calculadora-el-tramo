@@ -9,7 +9,7 @@ class D1{
  async batch(statements){this.db.exec('BEGIN');try{const result=[];for(const statement of statements)result.push(await statement.run());this.db.exec('COMMIT');return result;}catch(error){this.db.exec('ROLLBACK');throw error;}}
  prepare(sql){const db=this.db;let args=[];const statement={bind(...values){args=values;return statement;},async first(){return db.prepare(sql).get(...args)||null;},async all(){return{results:db.prepare(sql).all(...args)};},async run(){const r=db.prepare(sql).run(...args);return{meta:{changes:Number(r.changes)}};}};return statement;}
 }
-function context(){return{DB:new D1(),ADMIN_EMAIL:'owner@example.test',CUSTOMER_LINK_SECRET:'test-secret-only-32-characters-long'};}
+function context(){return{DB:new D1(),ADMIN_EMAIL:'owner@example.test',ACCESS_AUD:'test-access-audience',ENVIRONMENT:'staging',CUSTOMER_LINK_SECRET:'test-secret-only-32-characters-long'};}
 function request(path,{method='GET',data,token,owner=false,other=false,foreign=false,headers={}}={}){
  const h={...headers};if(method!=='GET')h.Origin=foreign?'https://other.example':origin;
  if(data!==undefined)h['Content-Type']='application/json';
@@ -17,15 +17,15 @@ function request(path,{method='GET',data,token,owner=false,other=false,foreign=f
  if(owner||other){h['oai-authenticated-user-id']='verified-test-user';h['oai-authenticated-user-email']=owner?'owner@example.test':'someone@example.test';}
  return new Request(origin+path,{method,headers:h,...(data===undefined?{}:{body:JSON.stringify(data)})});
 }
-async function call(env,path,opts){const response=await worker.fetch(request(path,opts),env);return{status:response.status,body:await response.json()};}
+async function call(env,path,opts){const ctx=opts?.owner||opts?.other?{access:{aud:env.ACCESS_AUD,getIdentity:async()=>({email:opts.owner?'owner@example.test':'someone@example.test'})}}:{};const response=await worker.fetch(request(path,opts),env,ctx);return{status:response.status,body:await response.json()};}
 async function create(env,name='Cliente de prueba'){const r=await call(env,'/api/lists',{method:'POST',data:{customer_name:name}});assert.equal(r.status,201);const u=new URL(r.body.share_url);return{id:r.body.id,token:u.hash.slice(1),url:r.body.share_url};}
 async function add(env,list,fields={}){const r=await call(env,'/api/lists/'+list.id+'/items',{method:'POST',token:list.token,data:{name:'Tenis',quantity:2,details:'Talla 38, negro',product_url:'https://shop.example/product',notes:'Alternativa azul',...fields}});assert.equal(r.status,201);return(await call(env,'/api/lists/'+list.id,{token:list.token})).body.items.at(-1);}
-test('public landing and assets render; anonymous admin redirects to platform sign-in',async()=>{
+test('public landing and assets render; anonymous admin stays protected without Access',async()=>{
  const env=context();for(const path of ['/','/styles.css','/app.js']){const r=await worker.fetch(request(path),env);assert.equal(r.status,200);assert.ok((await r.text()).length>100);}
- const admin=await worker.fetch(request('/admin'),env);assert.equal(admin.status,302);assert.equal(admin.headers.get('Location'),'/signin-with-chatgpt?return_to=%2Fadmin');
+ const admin=await worker.fetch(request('/admin'),env);assert.equal(admin.status,403);assert.equal(admin.headers.get('Location'),null);
  assert.equal((await call(env,'/api/admin/lists')).status,403);
  assert.equal((await call(env,'/api/admin/lists',{other:true})).status,403);
- assert.equal(isAdmin(request('/',{headers:{'oai-authenticated-user-email':'owner@example.test'}}),env),false);
+ assert.equal(await isAdmin(request('/',{headers:{'oai-authenticated-user-id':'forged','oai-authenticated-user-email':'owner@example.test','Cf-Access-Authenticated-User-Email':'owner@example.test'}}),env),false);
 });
 test('customer list and items are shared online; a new request sees previously stored items',async()=>{
  const env=context(),list=await create(env);await add(env,list);
@@ -93,4 +93,20 @@ test('public creation is limited and fails visibly when database or configuratio
 });
 test('list access signatures are deterministic per list and change with the server secret',async()=>{
  const env=context(),id=crypto.randomUUID();assert.equal(await customerToken(id,env),await customerToken(id,env));assert.notEqual(await customerToken(id,env),await customerToken(crypto.randomUUID(),env));assert.notEqual(await customerToken(id,env),await customerToken(id,{...env,CUSTOMER_LINK_SECRET:'different-test-secret'}));
+});
+
+
+test('admin authorization requires the configured Access application and verified owner identity',async()=>{
+ const env=context(),req=request('/api/admin/lists');
+ assert.equal(await isAdmin(req,env,{access:{aud:'another-app',getIdentity:async()=>({email:env.ADMIN_EMAIL})}}),false);
+ assert.equal(await isAdmin(req,env,{access:{aud:env.ACCESS_AUD,getIdentity:async()=>({email:'other@example.test'})}}),false);
+ assert.equal(await isAdmin(req,env,{access:{aud:env.ACCESS_AUD,getIdentity:async()=>({email:env.ADMIN_EMAIL.toUpperCase()})}}),true);
+ assert.equal(await isAdmin(req,env,{access:{aud:env.ACCESS_AUD,getIdentity:async()=>{throw new Error('identity unavailable');}}}),false);
+ assert.equal(await isAdmin(req,{...env,ACCESS_AUD:''},{access:{aud:'',getIdentity:async()=>({email:env.ADMIN_EMAIL})}}),false);
+});
+test('staging health is explicit and incomplete Access setup prevents accepting client lists',async()=>{
+ const env=context();const health=await call(env,'/api/health');assert.equal(health.status,200);assert.equal(health.body.environment,'staging');
+ delete env.ACCESS_AUD;
+ assert.equal((await call(env,'/api/lists',{method:'POST',data:{customer_name:'Not ready'}})).status,503);
+ assert.equal((await env.DB.prepare('SELECT COUNT(*) AS total FROM shopping_lists').first()).total,0);
 });
