@@ -1,4 +1,4 @@
-import { calculate, numberInput } from './calculator.mjs';
+import { calculate, numberInput } from './calculator.mjs?v=recargo-10';
 import { STORAGE_KEY, MAX_LISTS, blankItem, initialCalculation, newBook, activeList, addList, renameList, switchList, removeActiveList, mergeBackup, loadBook, persistBook } from './client-lists.mjs?v=clientes-1';
 
 const $ = id => document.getElementById(id);
@@ -142,6 +142,7 @@ function update() {
   $('margin-bar').style.width = `${Math.max(0, Math.min(100, result.margin ?? 0))}%`;
   $('copy').disabled = !valid;
   $('export').disabled = !valid;
+  $('compare-10').textContent = money(calculate(state, 10).netCRC);
   $('compare-15').textContent = money(calculate(state, 15).netCRC);
   $('compare-25').textContent = money(calculate(state, 25).netCRC);
   $('compare-30').textContent = money(calculate(state, 30).netCRC);

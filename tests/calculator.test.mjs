@@ -14,6 +14,17 @@ test('7% tax, then 25% markup: USD 100 → 107 → 133.75', () => {
   assert.equal(r.netCRC, 13375);
   assert.equal(r.margin, 20);
 });
+test('10% markup is selectable per item and in the comparison after tax', () => {
+  const state = sample({ items: [{ name: 'Ejemplo', price: '100', quantity: '1', markup: '10', agreed: '' }] });
+  const r = calculate(state);
+  assert.equal(r.valid, true);
+  assert.equal(r.costUSD, 107);
+  assert.equal(r.markupUSD, 10.7);
+  assert.equal(r.suggestedUSD, 117.7);
+  assert.equal(r.saleCRC, 58850);
+  assert.equal(r.netCRC, 5350);
+  assert.equal(calculate(sample(), 10).netCRC, 5350);
+});
 test('15% markup is selectable per item and in the comparison after tax', () => {
   const state = sample({ items: [{ name: 'Ejemplo', price: '100', quantity: '1', markup: '15', agreed: '' }] });
   const r = calculate(state);

@@ -8,7 +8,7 @@
   <title>El Tramo To-Go · Calculadora de ganancias</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css?v=clientes-1">
-  <script type="module" src="app.mjs?v=clientes-1"></script>
+  <script type="module" src="app.mjs?v=clientes-recargo-10"></script>
 </head>
 <body>
   <header class="topbar wrap">
@@ -66,7 +66,7 @@
           <p class="estimate-note">Estimación según los costos y gastos ingresados. Los abonos recibidos no forman parte de este cálculo.</p>
           <button class="copy-button" type="button" id="copy" disabled>Copiar resumen</button>
         </section>
-        <section class="comparison" aria-labelledby="comparison-heading"><h2 id="comparison-heading">Compará tus recargos</h2><p class="section-note">Ganancia neta con cada recargo.</p><div class="comparison-grid"><div><span>Recargo 15%</span><strong id="compare-15">₡ —</strong></div><div><span>Recargo 25%</span><strong id="compare-25">₡ —</strong></div><div><span>Recargo 30%</span><strong id="compare-30">₡ —</strong></div></div><p class="field-note">Incluye gastos y redondeo. Respeta los precios finales acordados.</p></section>
+        <section class="comparison" aria-labelledby="comparison-heading"><h2 id="comparison-heading">Compará tus recargos</h2><p class="section-note">Ganancia neta con cada recargo.</p><div class="comparison-grid"><div><span>Recargo 10%</span><strong id="compare-10">₡ —</strong></div><div><span>Recargo 15%</span><strong id="compare-15">₡ —</strong></div><div><span>Recargo 25%</span><strong id="compare-25">₡ —</strong></div><div><span>Recargo 30%</span><strong id="compare-30">₡ —</strong></div></div><p class="field-note">Incluye gastos y redondeo. Respeta los precios finales acordados.</p></section>
         <div id="errors" class="error-box" role="status" hidden></div>
       </aside>
     </div>
@@ -75,7 +75,7 @@
       <div class="table-scroll" role="region" aria-label="Desglose de artículos" tabindex="0"><table><thead><tr><th>Artículo</th><th>Cant.</th><th>Tienda USD</th><th>Impuesto USD</th><th>Costo USD</th><th>Recargo USD</th><th>Venta CRC</th><th>Ganancia bruta CRC</th></tr></thead><tbody id="details"></tbody></table></div>
       <p class="field-note" id="rounding-note">La ganancia bruta por artículo todavía no descuenta los gastos de la operación.</p>
     </section>
-    <section class="how-it-works"><span class="formula-tag">ASÍ SE CALCULA</span><p><strong>Precio de tienda + impuesto = costo de compra.</strong> Al costo se le suma el recargo del 15%, 25% o 30%. La ganancia neta es lo cobrado menos el costo de compra y los gastos.</p><p class="field-note">USD se redondea a dos decimales por renglón, primero el impuesto y luego el recargo. El recargo es un porcentaje del costo; el margen neto es un porcentaje de la venta.</p></section>
+    <section class="how-it-works"><span class="formula-tag">ASÍ SE CALCULA</span><p><strong>Precio de tienda + impuesto = costo de compra.</strong> Al costo se le suma el recargo del 10%, 15%, 25% o 30%. La ganancia neta es lo cobrado menos el costo de compra y los gastos.</p><p class="field-note">USD se redondea a dos decimales por renglón, primero el impuesto y luego el recargo. El recargo es un porcentaje del costo; el margen neto es un porcentaje de la venta.</p></section>
   </main>
   <footer class="wrap footer"><span>EL TRAMO TO-GO</span><span>De la tienda a tus números.</span><a href="https://github.com/juanv-thenoober-code/calculadora-el-tramo" target="_blank" rel="noopener noreferrer">Ver proyecto en GitHub</a></footer>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -86,7 +86,7 @@
     <article class="item-card">
       <div class="item-card-top"><span class="item-label"></span><button type="button" class="remove-button" aria-label="Eliminar artículo">Eliminar</button></div>
       <label class="product-name">Nombre del artículo <span class="unit">opcional</span><input data-field="name" type="text" placeholder="Ej. zapatos, bolso, cámara…" maxlength="100" autocomplete="off"></label>
-      <div class="item-fields"><label>Cantidad<input data-field="quantity" type="text" inputmode="numeric" value="1" autocomplete="off"></label><label>Precio unitario <span class="unit">USD</span><input data-field="price" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label><label>Recargo<select data-field="markup"><option value="15">15%</option><option value="25">25%</option><option value="30">30%</option></select></label></div>
+      <div class="item-fields"><label>Cantidad<input data-field="quantity" type="text" inputmode="numeric" value="1" autocomplete="off"></label><label>Precio unitario <span class="unit">USD</span><input data-field="price" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label><label>Recargo<select data-field="markup"><option value="10">10%</option><option value="15">15%</option><option value="25">25%</option><option value="30">30%</option></select></label></div>
       <details class="agreed-details"><summary>Ya acordé un precio final en colones</summary><label>Precio final acordado <span class="unit">CRC · total del artículo</span><input data-field="agreed" type="text" inputmode="decimal" placeholder="Dejá vacío para usar el cálculo" autocomplete="off"></label><p class="field-note">Reemplaza el precio calculado para toda la cantidad de este artículo. No se le suma impuesto ni recargo.</p></details>
       <div class="item-result"><span class="item-cost">Costo: $ —</span><strong class="item-sale">Venta: ₡ —</strong></div>
     </article>

@@ -25,7 +25,7 @@ export function calculate(state, forcedMarkup) {
     const hasAgreed = String(item.agreed ?? '').trim() !== '';
     const agreed = hasAgreed ? numberInput(item.agreed) : null;
     const name = String(item.name ?? '').trim() || `Artículo ${index + 1}`;
-    const invalid = price === null || !quantity || ![15, 25, 30].includes(markup) || (hasAgreed && agreed === null) || taxRate === null;
+    const invalid = price === null || !quantity || ![10, 15, 25, 30].includes(markup) || (hasAgreed && agreed === null) || taxRate === null;
     if (invalid) {
       errors.push(`Revisá ${name}: precio, cantidad y precio acordado deben ser válidos.`);
       return { name, invalid: true };
